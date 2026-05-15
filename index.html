@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Snake Chaos - Ultra Edition</title>
+<style>
+/* =========================================
+   RESET & FUNDO ANIMADO
+   ========================================= */
+* { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+
+body {
+    width: 100%; min-height: 100vh; overflow: hidden;
+    display: flex; justify-content: center; align-items: center;
+    background: radial-gradient(circle at top, #1e293b, #020617);
+    background-size: 400% 400%;
+    animation: bgMove 12s ease infinite;
+    color: white; touch-action: none;
+}
+
+@keyframes bgMove {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+/* =========================================
+   CONTAINER PRINCIPAL (GLASSMORPHISM)
+   ========================================= */
+.game-wrapper {
+    width: 100%; height: 100vh;
+    display: flex; justify-content: center; align-items: center;
+    padding: 20px;
+}
+
+.game-container {
+    position: relative; overflow: hidden;
+    width: min(95vw, 1000px); padding: 25px;
+    border-radius: 30px;
+    border: 2px solid rgba(255,255,255,.08);
+    background: linear-gradient(135deg, rgba(15,23,42,.95), rgba(30,41,59,.95));
+    box-shadow: 0 0 50px rgba(56,189,248,.15);
+    backdrop-filter: blur(12px);
+    z-index: 10;
+}
+
+/* Efeito de brilho passando */
+.game-container::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(120deg, transparent, rgba(255,255,255,.03), transparent);
+    animation: shine 6s linear infinite;
+}
+
+@keyframes shine {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+}
+
+/* =========================================
+   HEADER & CARDS
+   ========================================= */
+.header {
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 15px; margin-bottom: 20px;
+}
+
+.logo {
+    font-size: 2rem; font-weight: 900; color: #38bdf8;
+    text-shadow: 0 0 20px rgba(56,189,248,.5);
+}
+
+.info { display: flex; gap: 12px; }
+
+.card {
+    min-width: 100px; padding: 12px; border-radius: 15px;
+    text-align: center; background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.1);
+}
+
+.card span { display: block; opacity: .6; font-size: .7rem; margin-bottom: 4px; }
+.card strong { font-size: 1.2rem; color: #facc15; }
+
+/* =========================================
+   CANVAS
+   ========================================= */
+canvas {
+    background: #000; border-radius: 20px;
+    border: 3px solid rgba(255,255,255,.1);
+    display: block; margin: 0 auto;
+    max-width: 100%; height: auto;
+}
+
+/* =========================================
+   MODAL DE PERGUNTAS (RESPONSIVO)
+   ========================================= */
+.modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.9);
+    display: flex; justify-content: center; align-items: center;
+    opacity: 0; pointer-events: none; transition: .3s; z-index: 9999;
+}
+.modal.active { opacity: 1; pointer-events: all; }
+
+.modal-content {
+    width: min(90%, 800px); padding: 40px; border-radius: 30px;
+    background: #0f172a; border: 2px solid #38bdf8; text-align: center;
+}
+
+.modal-timer {
+    width: 100%; height: 12px; background: rgba(255,255,255,.1);
+    border-radius: 10px; margin: 20px 0; overflow: hidden;
+}
+.timer-bar {
+    width: 100%; height: 100%; background: linear-gradient(90deg, #22c55e, #ef4444);
+    transition: 1s linear;
+}
+
+.options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+
+.option-btn {
+    padding: 20px; border: none; border-radius: 15px;
+    color: white; font-weight: bold; cursor: pointer; transition: .3s;
+    background: #2563eb; font-size: 1rem;
+}
+.option-btn:hover { transform: translateY(-5px); filter: brightness(1.2); }
+
+/* =========================================
+   OVERLAY & POPUPS
+   ========================================= */
+.overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.95);
+    display: none; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 10000; text-align: center;
+}
+.overlay.active { display: flex; }
+
+.effect-popup {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    padding: 20px 40px; border-radius: 20px; z-index: 11000;
+    transition: .5s; opacity: 0; pointer-events: none;
+}
+.effect-popup.active { opacity: 1; top: 40px; }
+.effect-popup.success { background: #22c55e; box-shadow: 0 0 30px rgba(34,197,94,.4); }
+.effect-popup.error { background: #ef4444; box-shadow: 0 0 30px rgba(239,68,68,.4); }
+
+.darkness {
+    position: fixed; inset: 0; background: black;
+    opacity: 0; pointer-events: none; transition: .5s; z-index: 5000;
+}
+
+/* =========================================
+   FORÇAR LANDSCAPE NO CELULAR
+   ========================================= */
+@media (max-width: 900px) and (orientation: portrait) {
+    #rotate-warning { display: flex !important; }
+}
+
+#rotate-warning {
+    position: fixed; inset: 0; background: #020617; z-index: 20000;
+    display: none; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 20px;
+}
+
+/* =========================================
+   AJUSTES PARA DISPOSITIVOS MÓVEIS
+   ========================================= */
+@media (max-width: 900px) {
+    /* Reduz as margens para aproveitar o máximo da tela */
+    .game-wrapper { padding: 5px; height: 100dvh; } 
+    .game-container { 
+        width: 100vw; height: 100%; padding: 10px; 
+        display: flex; flex-direction: column; justify-content: space-around;
+    }
+    .header { margin-bottom: 10px; gap: 5px; }
+    .card { padding: 8px; min-width: 70px; }
+    
+    /* Faz o canvas usar toda a largura disponível sem esticar distorcido */
+    canvas { 
+        width: 100%; 
+        max-height: 75vh; 
+        object-fit: contain;
+    }
+    
+    .options { grid-template-columns: 1fr; }
+    .logo { font-size: 1.2rem; }
+}
+</style>
+</head>
+<body>
+
+<div id="rotate-warning">
+    <h1 style="color: #facc15;">🔄 GIRE O CELULAR</h1>
+    <p>Para jogar o Chaos, use o modo paisagem.</p>
+</div>
+
+<div class="darkness" id="darkness"></div>
+
+<div class="effect-popup" id="effectPopup">
+    <h3 id="effectTitle"></h3>
+    <p id="effectText"></p>
+</div>
+
+<div class="game-wrapper">
+    <div class="game-container">
+        <div class="header">
+            <div class="logo">🐍 Snake Chaos</div>
+            <div class="info">
+                <div class="card"><span>PONTOS</span><strong id="scoreDisplay">0</strong></div>
+                <div class="card"><span>TAMANHO</span><strong id="sizeDisplay">3</strong></div>
+                <div class="card"><span>MODO</span><strong style="color: #ef4444;">HARD</strong></div>
+            </div>
+        </div>
+        <canvas id="game" width="800" height="400"></canvas>
+    </div>
+</div>
+
+<div class="modal" id="modal">
+    <div class="modal-content">
+        <h2 id="questionText">Pergunta aqui?</h2>
+        <div class="modal-timer"><div class="timer-bar" id="timerBar"></div></div>
+        <div class="options" id="options"></div>
+    </div>
+</div>
+
+<div class="overlay" id="overlay">
+    <h1 id="overTitle" style="font-size: 4rem; color: #ef4444;">FIM DE JOGO</h1>
+    <p id="overDesc" style="font-size: 1.5rem; margin: 20px 0;"></p>
+    <button onclick="location.reload()" style="padding: 15px 40px; border-radius: 50px; border:none; background: #38bdf8; font-weight: bold; cursor:pointer;">TENTAR NOVAMENTE</button>
+</div>
+
+<script>
+class SnakeChaos {
+    constructor() {
+        this.canvas = document.getElementById('game');
+        this.ctx = this.canvas.getContext('2d');
+        this.grid = 20;
+        this.score = 0;
+        this.gameRunning = false;
+        
+        // Configurações de Dificuldade (Rápido)
+        this.baseSpeed = 65; 
+        this.currentSpeed = this.baseSpeed;
+        
+        // Estados de Efeito
+        this.reverseControls = false;
+        this.doublePoints = false;
+        this.minSize = 3;
+
+        this.snake = [{x: 200, y: 200}, {x: 180, y: 200}, {x: 160, y: 200}];
+        this.dx = this.grid;
+        this.dy = 0;
+        
+        this.food = this.randomPos();
+        this.magicBox = null;
+        this.obstacles = [];
+        this.createObstacles(15);
+
+        this.questions = [
+            { q: "Qual tag cria um link no HTML?", o: ["<a>", "<link>", "<href>"], c: "<a>" },
+            { q: "Qual símbolo representa ID no CSS?", o: [".", "#", "*"], c: "#" },
+            { q: "Como declarar variável constante no JS?", o: ["const", "let", "var"], c: "const" },
+            { q: "Propriedade para mudar cor do texto?", o: ["font-color", "text-style", "color"], c: "color" },
+            { q: "Qual o fechamento correto de uma DIV?", o: ["</div>", "<close>", "<\div>"], c: "</div>" }
+        ];
+
+        this.init();
+    }
+
+    init() {
+        window.addEventListener('keydown', e => this.handleInput(e.key));
+        this.initTouch();
+        this.startLoop();
+        this.spawnMagicBoxLoop();
+    }
+
+    randomPos() {
+        return {
+            x: Math.floor(Math.random() * (this.canvas.width / this.grid)) * this.grid,
+            y: Math.floor(Math.random() * (this.canvas.height / this.grid)) * this.grid
+        };
+    }
+
+    createObstacles(n) {
+        for(let i=0; i<n; i++) {
+            let p = this.randomPos();
+            if(p.x > 250) this.obstacles.push(p);
+            else i--; // Evita nascer em cima da cobra no início
+        }
+    }
+
+    handleInput(key) {
+        let k = key;
+        if(this.reverseControls) {
+            if(k === "ArrowUp") k = "ArrowDown";
+            else if(k === "ArrowDown") k = "ArrowUp";
+            else if(k === "ArrowLeft") k = "ArrowRight";
+            else if(k === "ArrowRight") k = "ArrowLeft";
+        }
+
+        if(k === "ArrowUp" && this.dy === 0) { this.dx = 0; this.dy = -this.grid; }
+        if(k === "ArrowDown" && this.dy === 0) { this.dx = 0; this.dy = this.grid; }
+        if(k === "ArrowLeft" && this.dx === 0) { this.dx = -this.grid; this.dy = 0; }
+        if(k === "ArrowRight" && this.dx === 0) { this.dx = this.grid; this.dy = 0; }
+    }
+
+    initTouch() {
+        let startX, startY;
+        const threshold = 30; // Distância mínima do dedo para o jogo entender que foi um "arrasto"
+        
+        document.addEventListener('touchstart', e => { 
+            startX = e.touches[0].clientX; 
+            startY = e.touches[0].clientY; 
+        }, {passive: false});
+
+        // Impede que a tela tente rolar ou atualizar enquanto você joga
+        document.addEventListener('touchmove', e => {
+            if(e.target.id === 'game') e.preventDefault(); 
+        }, {passive: false});
+
+        document.addEventListener('touchend', e => {
+            let dx = e.changedTouches[0].clientX - startX;
+            let dy = e.changedTouches[0].clientY - startY;
+            
+            // Só muda a direção se o dedo arrastar de verdade (ignora toques acidentais)
+            if(Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+                if(Math.abs(dx) > Math.abs(dy)) {
+                    this.handleInput(dx > 0 ? "ArrowRight" : "ArrowLeft");
+                } else {
+                    this.handleInput(dy > 0 ? "ArrowDown" : "ArrowUp");
+                }
+            }
+        });
+    }
+
+    spawnMagicBoxLoop() {
+        setInterval(() => {
+            if(!this.gameRunning || this.magicBox) return;
+            this.magicBox = this.randomPos();
+            setTimeout(() => { this.magicBox = null; }, 5000); // 5 seg para pegar
+        }, 12000);
+    }
+
+    update() {
+        if(!this.gameRunning) return;
+
+        const head = { x: this.snake[0].x + this.dx, y: this.snake[0].y + this.dy };
+
+        // Colisões
+        if(head.x < 0 || head.x >= this.canvas.width || head.y < 0 || head.y >= this.canvas.height ||
+           this.snake.some(p => p.x === head.x && p.y === head.y) ||
+           this.obstacles.some(o => o.x === head.x && o.y === head.y)) {
+            return this.gameOver();
+        }
+
+        this.snake.unshift(head);
+
+        // Comer Fruta
+        if(head.x === this.food.x && head.y === this.food.y) {
+            this.score += this.doublePoints ? 20 : 10;
+            this.food = this.randomPos();
+            if(this.score >= 300) this.gameOver(true);
+        } else {
+            this.snake.pop();
+        }
+
+        // Caixa Mágica
+        if(this.magicBox && head.x === this.magicBox.x && head.y === this.magicBox.y) {
+            this.magicBox = null;
+            this.openModal();
+        }
+
+        this.updateUI();
+    }
+
+    draw() {
+        this.ctx.fillStyle = "#000";
+        this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        // Obstáculos
+        this.ctx.fillStyle = "#64748b";
+        this.obstacles.forEach(o => this.ctx.fillRect(o.x+1, o.y+1, 18, 18));
+
+        // Fruta
+        this.ctx.fillStyle = "#ef4444";
+        this.ctx.beginPath();
+        this.ctx.arc(this.food.x+10, this.food.y+10, 8, 0, Math.PI*2);
+        this.ctx.fill();
+
+        // Magic Box
+        if(this.magicBox) {
+            this.ctx.fillStyle = "#facc15";
+            this.ctx.shadowBlur = 15; this.ctx.shadowColor = "#facc15";
+            this.ctx.fillRect(this.magicBox.x+2, this.magicBox.y+2, 16, 16);
+            this.ctx.shadowBlur = 0;
+        }
+
+        // Cobra
+        this.snake.forEach((p, i) => {
+            this.ctx.fillStyle = i === 0 ? "#22c55e" : "#16a34a";
+            if(this.reverseControls) this.ctx.fillStyle = "#0ea5e9";
+            this.ctx.fillRect(p.x, p.y, 19, 19);
+        });
+    }
+
+    startLoop() {
+        this.gameRunning = true;
+        const loop = () => {
+            if(!this.gameRunning) return;
+            this.update();
+            this.draw();
+            setTimeout(() => requestAnimationFrame(loop), this.currentSpeed);
+        };
+        loop();
+    }
+
+    openModal() {
+        this.gameRunning = false;
+        const modal = document.getElementById('modal');
+        const q = this.questions[Math.floor(Math.random()*this.questions.length)];
+        document.getElementById('questionText').innerText = q.q;
+        const optCont = document.getElementById('options');
+        optCont.innerHTML = "";
+        modal.classList.add('active');
+
+        let time = 8;
+        const bar = document.getElementById('timerBar');
+        bar.style.width = "100%";
+        const timer = setInterval(() => {
+            time--;
+            bar.style.width = (time/8)*100 + "%";
+            if(time <= 0) { clearInterval(timer); this.resolveQuestion(null); }
+        }, 1000);
+
+        q.o.forEach(opt => {
+            const b = document.createElement('button');
+            b.className = 'option-btn';
+            b.innerText = opt;
+            b.onclick = () => { clearInterval(timer); this.resolveQuestion(opt === q.c); };
+            optCont.appendChild(b);
+        });
+    }
+
+    resolveQuestion(win) {
+        document.getElementById('modal').classList.remove('active');
+        if(win === true) this.applyBuff();
+        else this.applyDebuff();
+        
+        setTimeout(() => { this.gameRunning = true; this.startLoop(); }, 1000);
+    }
+
+    applyBuff() {
+        const buffs = [
+            { t: "Cobra 10% mais lenta!", f: () => this.currentSpeed *= 1.15 },
+            { t: "Obstáculo removido!", f: () => this.obstacles.pop() },
+            { t: "Cobra encolheu 20%!", f: () => {
+                const rem = Math.floor(this.snake.length * 0.2);
+                if(this.snake.length - rem > this.minSize) this.snake.splice(-rem);
+            }},
+            { t: "PONTOS DOBRADOS!", f: () => {
+                this.doublePoints = true;
+                setTimeout(() => this.doublePoints = false, 15000);
+            }}
+        ];
+        const b = buffs[Math.floor(Math.random()*buffs.length)];
+        b.f();
+        this.showPopup(true, b.t);
+    }
+
+    applyDebuff() {
+        const debuffs = [
+            { t: "VELOCIDADE TURBO!", f: () => this.currentSpeed *= 0.7 },
+            { t: "CONTROLES INVERTIDOS!", f: () => {
+                this.reverseControls = true;
+                setTimeout(() => this.reverseControls = false, 15000);
+            }},
+            { t: "CRESCIMENTO SÚBITO!", f: () => {
+                const add = Math.floor(this.snake.length * 0.5);
+                for(let i=0; i<add; i++) this.snake.push({...this.snake[this.snake.length-1]});
+            }},
+            { t: "BLACKOUT!", f: () => {
+                const dark = document.getElementById('darkness');
+                const blink = setInterval(() => dark.style.opacity = "1", 5000);
+                const off = setInterval(() => dark.style.opacity = "0", 7000);
+                setTimeout(() => { clearInterval(blink); clearInterval(off); dark.style.opacity = "0"; }, 25000);
+            }}
+        ];
+        const d = debuffs[Math.floor(Math.random()*debuffs.length)];
+        d.f();
+        this.showPopup(false, d.t || "Errou!");
+    }
+
+    showPopup(win, text) {
+        const p = document.getElementById('effectPopup');
+        p.className = `effect-popup active ${win ? 'success' : 'error'}`;
+        document.getElementById('effectTitle').innerText = win ? "BOA!" : "DIFÍCIL...";
+        document.getElementById('effectText').innerText = text;
+        setTimeout(() => p.classList.remove('active'), 3500);
+    }
+
+    updateUI() {
+        document.getElementById('scoreDisplay').innerText = this.score;
+        document.getElementById('sizeDisplay').innerText = this.snake.length;
+    }
+
+    gameOver(win = false) {
+        this.gameRunning = false;
+        const ov = document.getElementById('overlay');
+        document.getElementById('overTitle').innerText = win ? "🏆 VITÓRIA!" : "💀 FIM DE JOGO";
+        document.getElementById('overTitle').style.color = win ? "#22c55e" : "#ef4444";
+        document.getElementById('overDesc').innerHTML = win ? "Você dominou o caos!<br>Código: <strong>CHAOS77</strong>" : `Você pontuou: ${this.score}`;
+        ov.classList.add('active');
+    }
+}
+
+new SnakeChaos();
+</script>
+</body>
+</html>
